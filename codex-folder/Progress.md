@@ -1,9 +1,9 @@
 # DSTRS - Progress
 
-**Current Phase:** P7 - Demo Hardening (implementation complete; live Tor wiring is manual)
-**Status:** Backend + dashboard built, `npm run dev` boots everything, typecheck clean, 30/30 tests pass, replay + live + voice paths smoke-verified, repo under git
+**Current Phase:** P7 - Demo Hardening (implementation complete; live Tor + local-model install are manual)
+**Status:** Backend + dashboard built, `npm run dev` boots everything, typecheck clean, 37/37 tests pass, replay + live text/voice paths smoke-verified, **free/local STT+TTS adapters (Canary-Qwen + Kokoro) wired and verified for selection/safety/graceful-fallback**, repo under git
 **Last Updated:** 2026-05-30
-**Goal:** Build a simple local MVP for encrypted disaster report intake, one-call AI triage, dashboard review, and standards-based handoff export (DSTRS JSON / CAP-CP / EDXL-SitRep).
+**Goal:** Build a simple local MVP for encrypted disaster report intake, one-call AI triage, dashboard review, and standards-based handoff export (DSTRS JSON / CAP-CP / EDXL-SitRep). **Free/local AI path (no paid APIs) is the recommended default.**
 
 ## Status legend
 
@@ -57,7 +57,9 @@
 - [x] Inbound text creates a `DisasterMessage` + `IncidentReport` (verified live + replay).
 - [x] Inbound voice -> STT transcript -> incident, end to end. Verified via the bundled
       Opus audio fixture (quake-harbor) through the STT adapter -> earthquake incident.
-      Offline uses sidecar transcript; set `STT_PROVIDER=openai` + key for real recognition.
+      Default `mock` uses the sidecar transcript (placeholder). For REAL free transcription
+      set `STT_PROVIDER=local` (NVIDIA Canary-Qwen sidecar). Live voice path uses local STT
+      automatically (API owns STT) and degrades safely if the sidecar is down (verified).
 - [x] Message processing runs the AI pipeline.
 - [x] Reply written to `outbound.fifo` over the live session (verified).
 - [x] Service routes localhost-bound AND HMAC-verified (test asserts 401 unsigned / 200 signed).
@@ -86,8 +88,21 @@
 - [x] Text fallback works if voice fails (mock STT placeholder; safe fallback extraction).
 - [x] Startup order documented (`README.md`); `npm run dev` runs it all.
 - [x] Voice path works end to end via the audio fixture (or fallback). Real-speech
-      recognition is optional (hosted STT key).
+      recognition is **free/local** (Canary-Qwen sidecar, `STT_PROVIDER=local`).
+- [x] Free/local TTS for spoken safe reply wired (Kokoro, `TTS_PROVIDER=local`); safety
+      filter runs before synthesis (verified). Disabled by default.
 - [~] Full text-path demo three times in a row. Smoke-verified end-to-end; **MANUAL**: run it 3x before presenting.
+
+## P8 - Free/Local Voice (Canary-Qwen STT + Kokoro TTS)
+
+- [x] `local` STT provider added (`LocalSttAdapter` -> Canary-Qwen Python sidecar).
+- [x] `local` TTS provider added (`LocalTtsAdapter` -> Kokoro Python sidecar).
+- [x] Python sidecars written (`sidecars/stt_canary.py`, `sidecars/tts_kokoro.py`), launcher (`scripts/local-ai.sh`), requirements + `sidecars/README.md`.
+- [x] Env vars added (`STT_PROVIDER=local`, `STT_LOCAL_URL`, `TTS_PROVIDER=local`, `TTS_LOCAL_URL`, `TTS_LOCAL_VOICE`); no paid keys required.
+- [x] `voice:stt` / `voice:tts` CLIs to test sidecars without Tor; TTS runs safety filter first.
+- [x] Adapter-selection + sidecar-call + graceful-error tests pass (7 new tests, 37 total).
+- [x] Mock/replay path unchanged and still default; hosted OpenAI adapters retained but optional.
+- [~] Run the models for real (download Canary/Kokoro, HF auth, GPU/CPU). **MANUAL** — see below.
 
 ---
 
@@ -96,16 +111,16 @@
 These cannot be done from this repo alone — they need external services, hardware,
 secrets, or a human on a machine. Do them in this order before a live demo.
 
-### 1. Secrets / API keys (.env)
+### 1. Secrets (.env) — no paid AI keys needed for the free/local path
 - [ ] `cp .env.example .env` and replace ALL `*-change-me` values with real secrets:
       `OPERATOR_LOGIN_SECRET`, `OPERATOR_PASSWORD`, `OPERATOR_API_TOKEN`,
       `ONION_ENC_KEY`, `TERMINAL_SERVICE_SECRET`.
 - [ ] In `apps/web/.env.local`, set `DSTRS_OPERATOR_TOKEN` to the SAME value as
       the API's `OPERATOR_API_TOKEN`, and `OPERATOR_PASSWORD` to match, and set
       `WEB_SESSION_SECRET`.
-- [ ] (Hosted AI, ~$5) Put real keys in `.env`:
-      `LLM_PROVIDER=openai` + `LLM_API_KEY`; `STT_PROVIDER=openai` + `STT_API_KEY`.
-      Optionally `TTS_PROVIDER=openai` + `TTS_API_KEY`. No code change needed.
+- [ ] (Optional, paid) Only if you choose hosted AI instead of local: set
+      `LLM_PROVIDER=openai`/`STT_PROVIDER=openai`/`TTS_PROVIDER=openai` + keys.
+      NOT required — the recommended path is free/local (task 5).
 
 ### 2. TerminalPhone + Tor (for the real encrypted channel)
 - [ ] Install TerminalPhone (`bash terminalphone.sh install`) on the relay laptop
@@ -119,20 +134,27 @@ secrets, or a human on a machine. Do them in this order before a live demo.
 - [ ] Place a real call endpoint-to-endpoint, send one text + one PTT voice, and
       confirm an incident appears live on the dashboard and the caller gets the reply.
 
-### 3. Voice transcription with REAL speech (optional — path already works offline)
-The audio -> STT -> incident path is built and verified with the bundled fixture.
-To demo real recognition:
-- [ ] Set `STT_PROVIDER=openai` + `STT_API_KEY`, replace
-      `packages/db/fixtures/audio/quake-harbor.opus` with a real voice recording (or
-      send a live PTT message), and confirm the transcript lands.
-- [ ] Optional spoken reply: set `TTS_PROVIDER=openai` + key (off by default; the
-      bridge patch must handle outbound `type:"audio"` lines).
+### 3. (folded into task 5 — free/local voice)
 
 ### 4. Rehearsal
 - [ ] Run the full text-path demo 3 times in a row (replay + live) and confirm green.
 - [ ] Decide demo framing: lead with replay (always works), then show one live call.
 
-### 5. Optional / nice-to-have (not required for MVP)
+### 5. Free/local AI models (Canary-Qwen STT + Kokoro TTS) — recommended
+All Node code, adapters, sidecar code, scripts, env, and tests are DONE. What
+remains is installing the heavy ML deps + downloading the models on your machine
+(can't be done in this repo; needs disk, CPU/GPU, and possibly HF auth).
+- [ ] `bash scripts/local-ai.sh setup` (creates `.venv`, installs `sidecars/requirements.txt`;
+      install the right PyTorch build for your CUDA/CPU; system `ffmpeg` required).
+- [ ] If a model gates downloads: `export HF_TOKEN=hf_xxx` (or `huggingface-cli login`).
+      No tokens are stored in the repo; the sidecars read `HF_TOKEN` from the env.
+- [ ] Run sidecars: `bash scripts/local-ai.sh stt` (:8900) and `bash scripts/local-ai.sh tts` (:8901).
+- [ ] In `.env`: `STT_PROVIDER=local` and (optional spoken reply) `TTS_PROVIDER=local`.
+- [ ] Verify: `npm run voice:stt -- ./packages/db/fixtures/audio/quake-harbor.opus` (real transcript)
+      and `npm run voice:tts -- "Move to higher ground if it is safe."` (writes an Opus reply).
+- [ ] GPU recommended for Canary-Qwen; CPU works but is slow.
+
+### 6. Optional / nice-to-have (not required for MVP)
 - [ ] Validate exported CAP-CP / EDXL-SitRep against the official XSDs if a real
       downstream consumer is in the loop.
 - [x] ~~git init + first commit~~ (done).

@@ -35,13 +35,19 @@ const EnvSchema = z.object({
   LLM_MODEL: z.string().default("gpt-4o-mini"),
   LLM_BASE_URL: z.string().default("https://api.openai.com/v1"),
 
-  STT_PROVIDER: z.enum(["mock", "openai", "deepgram"]).default("mock"),
+  // STT: "mock" (offline sidecar transcript, NOT real recognition),
+  // "local" (NVIDIA Canary-Qwen Python sidecar), "openai", "deepgram".
+  STT_PROVIDER: z.enum(["mock", "local", "openai", "deepgram"]).default("mock"),
   STT_API_KEY: z.string().default(""),
   STT_MODEL: z.string().default("gpt-4o-transcribe"),
+  STT_LOCAL_URL: z.string().default("http://127.0.0.1:8900"),
 
-  TTS_PROVIDER: z.enum(["disabled", "openai"]).default("disabled"),
+  // TTS: "disabled" (text-only), "local" (Kokoro Python sidecar), "openai".
+  TTS_PROVIDER: z.enum(["disabled", "local", "openai"]).default("disabled"),
   TTS_API_KEY: z.string().default(""),
   TTS_MODEL: z.string().default("gpt-4o-mini-tts"),
+  TTS_LOCAL_URL: z.string().default("http://127.0.0.1:8901"),
+  TTS_LOCAL_VOICE: z.string().default("af_heart"),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;

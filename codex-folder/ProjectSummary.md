@@ -20,7 +20,7 @@ TerminalPhone is a **single self-contained Bash script** — a press-to-talk wal
 **Consequences (these resolve the original plan's loopholes):**
 
 1. There is no event to watch, so DSTRS uses a **bridge fork** of TerminalPhone that tees decrypted inbound messages to `inbound.jsonl`/FIFO and sends outbound replies from `outbound.fifo`. See `TerminalPhoneIntegration.md`. This stays wire-compatible (same protocol, ciphers, onion identity).
-2. Because voice is store-and-forward, the AI path uses **discrete hosted STT/LLM/TTS calls**, not a realtime voice agent.
+2. Because voice is store-and-forward, the AI path uses **discrete STT/LLM/TTS calls**, not a realtime voice agent. The default/recommended path is **free and local**: mock LLM (deterministic), NVIDIA Canary-Qwen 2.5B STT and Kokoro TTS via small Python sidecars. Hosted (OpenAI) adapters remain optional.
 3. Because the onion is the return path, DSTRS stores the onion **encrypted at rest** for callback and shows only the **hash** in the UI.
 
 ## Core Demo
@@ -28,7 +28,7 @@ TerminalPhone is a **single self-contained Bash script** — a press-to-talk wal
 1. A civilian sends text or push-to-talk voice through TerminalPhone over Tor.
 2. The DSTRS bridge fork on the laptop decrypts it and writes a structured inbound event.
 3. The backend stores the session and message.
-4. Voice is transcribed via hosted STT when present.
+4. Voice is transcribed via local STT (Canary-Qwen sidecar) when configured.
 5. A single structured-output LLM call extracts incident fields and drafts a safe reply; deterministic rails enforce safety.
 6. The reply is sent back to the civilian over the same live TerminalPhone session.
 7. The dashboard shows the incident, transcript, severity, and handoff packet live.
@@ -39,7 +39,7 @@ TerminalPhone is a **single self-contained Bash script** — a press-to-talk wal
 1. End-to-end text path (inbound → incident → safe reply → dashboard).
 2. Structured incident packet + standards export (CAP-CP / EDXL-SitRep).
 3. Operator dashboard with live updates.
-4. Voice-to-text path via hosted STT.
+4. Voice-to-text path via local STT (Canary-Qwen); hosted optional.
 5. Text reply reliability back to the civilian.
 6. Optional TTS voice reply only if the rest is stable.
 
@@ -50,8 +50,8 @@ The text path must be rock-solid before voice. A `DEMO_MODE=replay` fixture path
 - TerminalPhone-compatible encrypted voice/text intake over Tor (via bridge fork).
 - Local laptop listener + worker.
 - AI disaster triage as **one** structured LLM call + deterministic rails.
-- Hosted STT for voice reports.
-- Text (and optional TTS) reply to the civilian.
+- Local/free STT for voice reports (Canary-Qwen sidecar); hosted optional.
+- Text (and optional local Kokoro TTS) reply to the civilian.
 - Structured incident extraction.
 - CAP-CP / EDXL-SitRep + DSTRS-JSON handoff export.
 - Dashboard for reports and handoff packets.
@@ -66,7 +66,6 @@ The text path must be rock-solid before voice. A `DEMO_MODE=replay` fixture path
 - Classified-data handling.
 - Large-scale multi-caller infrastructure.
 - Building the external defence insight system itself.
-- Local on-device STT/TTS models (hosted only for the MVP).
 
 ## Stack (simplified for a single-laptop demo)
 
@@ -77,11 +76,11 @@ The text path must be rock-solid before voice. A `DEMO_MODE=replay` fixture path
 - **Single shared-secret operator login** (signed cookie). Better Auth is optional/post-MVP, not required for one local operator.
 - Server-Sent Events for live dashboard.
 - Bridge fork of TerminalPhone over Tor hidden service (FIFO/JSONL seam).
-- Hosted STT adapter (e.g. Deepgram or `gpt-4o-transcribe`).
-- Hosted LLM adapter with structured outputs (extraction + reply in one call).
-- Optional hosted TTS adapter (e.g. OpenAI TTS / ElevenLabs); text-only fallback.
+- Local/free STT adapter: NVIDIA Canary-Qwen 2.5B via Python sidecar (`STT_PROVIDER=local`); hosted (`openai`) optional. Default `mock` returns a sidecar transcript, not real recognition.
+- LLM: deterministic mock (free) by default; hosted structured-output adapter optional.
+- Local/free TTS adapter: Kokoro via Python sidecar (`TTS_PROVIDER=local`); hosted optional; text-only fallback.
 
-Budget: a few dollars of hosted STT/TTS/LLM tokens covers the entire demo.
+Budget: **$0** for the recommended path — local Canary/Kokoro + mock LLM are free. Hosted tokens are optional and not required.
 
 ## Local Processes
 
@@ -98,7 +97,7 @@ Civilian TerminalPhone client
   -> encrypted text/voice over Tor
   -> laptop TerminalPhone bridge fork (decrypt + tee to inbound seam)
   -> worker reads inbound event
-  -> [voice] hosted STT -> transcript
+  -> [voice] local STT (Canary-Qwen sidecar) -> transcript
   -> single structured LLM call (extract + draft reply)
   -> deterministic safety rails (pre + post)
   -> store incident + AI response
@@ -202,7 +201,7 @@ The AI cannot promise rescue, claim dispatch, give medical certainty, give tacti
 
 - Text report works end to end, three runs in a row.
 - `DEMO_MODE=replay` reproduces the full AI/dashboard/handoff story without Tor.
-- Voice report transcribes via hosted STT, or text fallback is shown.
+- Voice report transcribes via local STT (Canary-Qwen) when configured, or text fallback is shown.
 - Reply reaches the civilian over the live session.
 - AI replies pass the deterministic safety filter.
 - Incident fields are extracted and shown live (SSE).

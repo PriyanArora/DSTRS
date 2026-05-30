@@ -21,6 +21,38 @@ export class DisabledTtsAdapter implements TtsAdapter {
   }
 }
 
+/**
+ * Local/free TTS via the Kokoro Python sidecar (see `sidecars/tts_kokoro.py`).
+ * The sidecar loads Kokoro once and serves POST /tts { text, voice, format } and
+ * returns audio bytes (Opus by default, for TerminalPhone AUDIO: replies).
+ */
+export class LocalTtsAdapter implements TtsAdapter {
+  readonly name: string;
+  readonly enabled = true;
+  constructor(private readonly opts: { baseUrl: string; voice: string }) {
+    this.name = `local-kokoro:${opts.voice}`;
+  }
+  async synthesize(text: string, outPath: string): Promise<string | null> {
+    const format = outPath.toLowerCase().endsWith(".wav") ? "wav" : "opus";
+    let res: Response;
+    try {
+      res = await fetch(`${this.opts.baseUrl}/tts`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text, voice: this.opts.voice, format }),
+      });
+    } catch (err) {
+      throw new Error(
+        `Local TTS sidecar unreachable at ${this.opts.baseUrl} (start it: bash scripts/local-ai.sh tts): ${(err as Error).message}`,
+      );
+    }
+    if (!res.ok) throw new Error(`Local TTS failed: ${res.status} ${await res.text()}`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    await writeFile(outPath, buf);
+    return outPath;
+  }
+}
+
 export class OpenAiTtsAdapter implements TtsAdapter {
   readonly name: string;
   readonly enabled = true;
@@ -49,6 +81,9 @@ export class OpenAiTtsAdapter implements TtsAdapter {
 }
 
 export function createTtsAdapter(cfg: AppConfig): TtsAdapter {
+  if (cfg.TTS_PROVIDER === "local") {
+    return new LocalTtsAdapter({ baseUrl: cfg.TTS_LOCAL_URL, voice: cfg.TTS_LOCAL_VOICE });
+  }
   if (cfg.TTS_PROVIDER === "openai" && cfg.TTS_API_KEY) {
     return new OpenAiTtsAdapter({ apiKey: cfg.TTS_API_KEY, model: cfg.TTS_MODEL });
   }

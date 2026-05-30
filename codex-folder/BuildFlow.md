@@ -57,7 +57,7 @@ Each phase produces a working slice. Keep the MVP simple and local-first. The te
 
 - Start the bridge fork from the worker (wrap the listener command).
 - Read inbound text events from the seam → `DisasterMessage`.
-- Read inbound voice events → hosted STT → transcript (or fallback status).
+- Read inbound voice events → forward audio to the API → local STT (Canary-Qwen sidecar) → transcript (or fallback status). Hosted STT optional.
 - Run the P3 pipeline on inbound messages.
 - Write the reply to `outbound.fifo` so it goes back over the live session.
 - Service routes bind localhost **and** verify HMAC over the body.
@@ -92,7 +92,8 @@ Each phase produces a working slice. Keep the MVP simple and local-first. The te
 
 - Health checks for API, worker, SQLite, Tor, listener bridge, STT, optional TTS, LLM adapter.
 - **`DEMO_MODE=replay`** injects fixture reports straight into the worker, bypassing Tor — a first-class fallback, not an afterthought.
-- Text fallback for voice failure.
+- Text fallback for voice failure (also: if the local STT/TTS sidecar is down, STT falls back to a placeholder and the text reply is still sent — never crashes).
+- Local/free AI sidecars (Canary-Qwen STT + Kokoro TTS) are a separate manual install (`bash scripts/local-ai.sh setup`); see `sidecars/README.md`.
 - Document startup order and failure recovery.
 - Run the full text-path demo three times in a row; verify replay mode reproduces it without Tor.
 

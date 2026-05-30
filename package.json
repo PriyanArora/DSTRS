@@ -30,7 +30,9 @@
     "db:reset": "tsx packages/db/src/migrate.ts --reset && tsx packages/db/src/seed.ts",
     "api": "tsx apps/api/src/index.ts",
     "worker": "tsx apps/worker/src/index.ts",
-    "demo:replay": "tsx apps/worker/src/replay.ts"
+    "demo:replay": "tsx apps/worker/src/replay.ts",
+    "voice:stt": "tsx apps/worker/src/voice-cli.ts stt",
+    "voice:tts": "tsx apps/worker/src/voice-cli.ts tts"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",

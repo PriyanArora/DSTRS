@@ -15,3 +15,8 @@ coverage/
 
 # local Claude Code tooling state
 .claude/settings.local.json
+
+# python sidecar virtualenv + caches
+.venv/
+__pycache__/
+*.pyc

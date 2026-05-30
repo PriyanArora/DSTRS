@@ -55,9 +55,10 @@ external services.
 3. `npm run dev:web` (or `npm run build && npm start`)
 4. Optional live path: `npm run worker` + the TerminalPhone bridge (see below)
 
-Voice STT runs **audio → STT → transcript → incident** end to end. Offline it uses
-the bundled audio fixture + sidecar transcript (mock STT); with `STT_PROVIDER=openai`
-+ a key it does real recognition on the decrypted audio.
+Voice STT runs **audio → STT → transcript → incident** end to end. With the default
+`mock` provider it returns the bundled fixture's sidecar transcript (a placeholder,
+**not** real recognition). For real, **free, local** transcription use the local
+provider below.
 
 ## Live TerminalPhone path (no Tor needed to test)
 
@@ -74,18 +75,53 @@ Wiring the *real* TerminalPhone script and Tor is documented in
 `codex-folder/TerminalPhoneIntegration.md` and the header of
 `scripts/terminalphone-bridge.sh`.
 
-## Going hosted (the $5 of tokens)
+## Free / local voice (recommended) — no paid APIs
 
-Edit `.env`:
+Real speech-to-text and text-to-speech with **local, free** models via two small
+Python sidecars (full setup in [`sidecars/README.md`](sidecars/README.md)):
+
+- **STT:** [NVIDIA Canary-Qwen 2.5B](https://huggingface.co/nvidia/canary-qwen-2.5b)
+- **TTS:** [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)
+
+```bash
+# one-time (heavy ML deps; needs Python + ffmpeg; GPU recommended for STT)
+bash scripts/local-ai.sh setup
+# if a model gates downloads:  export HF_TOKEN=hf_xxx
+bash scripts/local-ai.sh stt      # Canary STT on :8900
+bash scripts/local-ai.sh tts      # Kokoro TTS on :8901
+```
+
+Point DSTRS at them in `.env`:
+
+```
+LLM_PROVIDER=mock          # free, deterministic — no paid LLM
+STT_PROVIDER=local         # Canary-Qwen sidecar (real transcription)
+TTS_PROVIDER=local         # Kokoro sidecar (spoken safe reply)
+```
+
+Test without Tor (the reply is safety-filtered before it is spoken):
+
+```bash
+npm run voice:stt -- ./packages/db/fixtures/audio/quake-harbor.opus
+npm run voice:tts -- "Move to higher ground if it is safe."
+```
+
+The live TerminalPhone voice path then uses local STT automatically (the API owns
+STT). If a sidecar is down, DSTRS degrades safely — STT falls back to a placeholder
+and the text reply is still sent; the demo never crashes.
+
+## Optional: hosted providers (paid, not required)
+
+The OpenAI adapters still exist but are **not needed** for the free/local demo:
 
 ```
 LLM_PROVIDER=openai     LLM_API_KEY=sk-...     LLM_MODEL=gpt-4o-mini
 STT_PROVIDER=openai     STT_API_KEY=sk-...     STT_MODEL=gpt-4o-transcribe
+TTS_PROVIDER=openai     TTS_API_KEY=sk-...
 ```
 
-No code changes — the adapters switch automatically. TerminalPhone is
-store-and-forward PTT, so STT/LLM are discrete calls (a realtime voice agent is
-the wrong tool here).
+No code changes — adapters switch by env. TerminalPhone is store-and-forward PTT,
+so STT/LLM/TTS are discrete calls (a realtime voice agent is the wrong tool here).
 
 ## Tests
 
