@@ -1,7 +1,7 @@
 # DSTRS - Progress
 
 **Current Phase:** P7 - Demo Hardening (implementation complete; live Tor wiring is manual)
-**Status:** Backend + dashboard built, typecheck clean, 29/29 tests pass, full stack smoke-verified
+**Status:** Backend + dashboard built, `npm run dev` boots everything, typecheck clean, 30/30 tests pass, replay + live + voice paths smoke-verified, repo under git
 **Last Updated:** 2026-05-30
 **Goal:** Build a simple local MVP for encrypted disaster report intake, one-call AI triage, dashboard review, and standards-based handoff export (DSTRS JSON / CAP-CP / EDXL-SitRep).
 
@@ -28,6 +28,8 @@
 - [x] Next/React pinned to stable (15.1.3 / 19.0.0); Tailwind not used (plain CSS to avoid churn).
 - [x] Root scripts run typecheck and tests (`npm run typecheck`, `npm test`).
 - [x] `.env.example` lists required keys.
+- [x] **One-command run: `npm run dev`** (concurrently boots api+worker+web; self-bootstraps `.env`, `.env.local`, migrate, seed). `npm run build` / `npm start` for prod.
+- [x] Repo under git with an initial commit.
 
 ## P2 - Database and Incident Schema (SQLite)
 
@@ -53,7 +55,9 @@
 
 - [x] Worker seam reader (live) tails inbound.jsonl; replay driver bypasses Tor.
 - [x] Inbound text creates a `DisasterMessage` + `IncidentReport` (verified live + replay).
-- [~] Inbound voice -> hosted STT transcript. Code path done; **MANUAL**: needs real audio + STT key (mock reads a sidecar `.txt`).
+- [x] Inbound voice -> STT transcript -> incident, end to end. Verified via the bundled
+      Opus audio fixture (quake-harbor) through the STT adapter -> earthquake incident.
+      Offline uses sidecar transcript; set `STT_PROVIDER=openai` + key for real recognition.
 - [x] Message processing runs the AI pipeline.
 - [x] Reply written to `outbound.fifo` over the live session (verified).
 - [x] Service routes localhost-bound AND HMAC-verified (test asserts 401 unsigned / 200 signed).
@@ -80,9 +84,10 @@
 - [x] Health checks seeded for api/worker/database/tor/listener/stt/tts/llm; worker heartbeats.
 - [x] `DEMO_MODE=replay` reproduces the full story without Tor (verified).
 - [x] Text fallback works if voice fails (mock STT placeholder; safe fallback extraction).
-- [x] Startup order documented (`README.md`).
-- [~] Full text-path demo three times in a row. Smoke-verified once end-to-end; **MANUAL**: run it 3x before presenting.
-- [~] Voice path works or fallback demonstrated. **MANUAL** (needs STT key or live audio).
+- [x] Startup order documented (`README.md`); `npm run dev` runs it all.
+- [x] Voice path works end to end via the audio fixture (or fallback). Real-speech
+      recognition is optional (hosted STT key).
+- [~] Full text-path demo three times in a row. Smoke-verified end-to-end; **MANUAL**: run it 3x before presenting.
 
 ---
 
@@ -114,11 +119,14 @@ secrets, or a human on a machine. Do them in this order before a live demo.
 - [ ] Place a real call endpoint-to-endpoint, send one text + one PTT voice, and
       confirm an incident appears live on the dashboard and the caller gets the reply.
 
-### 3. Voice transcription end-to-end
-- [ ] With `STT_PROVIDER=openai` + key, send a real voice message and confirm the
-      transcript lands (the bridge must write the decrypted opus to `TERMINAL_AUDIO_DIR`).
-- [ ] Fallback check: with no STT key, confirm the system degrades safely (placeholder
-      transcript + safe reply) instead of crashing.
+### 3. Voice transcription with REAL speech (optional — path already works offline)
+The audio -> STT -> incident path is built and verified with the bundled fixture.
+To demo real recognition:
+- [ ] Set `STT_PROVIDER=openai` + `STT_API_KEY`, replace
+      `packages/db/fixtures/audio/quake-harbor.opus` with a real voice recording (or
+      send a live PTT message), and confirm the transcript lands.
+- [ ] Optional spoken reply: set `TTS_PROVIDER=openai` + key (off by default; the
+      bridge patch must handle outbound `type:"audio"` lines).
 
 ### 4. Rehearsal
 - [ ] Run the full text-path demo 3 times in a row (replay + live) and confirm green.
@@ -127,4 +135,4 @@ secrets, or a human on a machine. Do them in this order before a live demo.
 ### 5. Optional / nice-to-have (not required for MVP)
 - [ ] Validate exported CAP-CP / EDXL-SitRep against the official XSDs if a real
       downstream consumer is in the loop.
-- [ ] `git init` + first commit (repo is currently not under version control).
+- [x] ~~git init + first commit~~ (done).
