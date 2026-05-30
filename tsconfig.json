@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "packages/config/src",
+    "packages/core/src",
+    "packages/db/src",
+    "apps/api/src",
+    "apps/worker/src"
+  ],
+  "exclude": ["**/node_modules", "apps/web", "**/dist"]
+}

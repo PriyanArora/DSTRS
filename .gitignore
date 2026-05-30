@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.next/
+*.log
+.env
+.env.local
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.terminalphone/inbound.jsonl
+.terminalphone/outbound.fifo
+.terminalphone/audio/
+coverage/
+
+# local Claude Code tooling state
+.claude/settings.local.json

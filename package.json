@@ -1,0 +1,43 @@
+{
+  "name": "dstrs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/api",
+    "apps/worker",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "setup": "node scripts/setup-env.mjs && npm run db:migrate && npm run db:seed",
+    "predev": "node scripts/setup-env.mjs && npm run db:migrate && npm run db:seed",
+    "dev": "concurrently -k -n api,worker,web -c blue,magenta,green \"npm:dev:api\" \"npm:dev:worker\" \"npm:dev:web\"",
+    "dev:api": "tsx watch apps/api/src/index.ts",
+    "dev:worker": "tsx watch apps/worker/src/index.ts",
+    "dev:web": "next dev apps/web -p 3000",
+    "build": "next build apps/web",
+    "prestart": "node scripts/setup-env.mjs && npm run db:migrate && npm run db:seed",
+    "start": "concurrently -k -n api,worker,web -c blue,magenta,green \"npm:api\" \"npm:worker\" \"next start apps/web -p 3000\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:migrate": "tsx packages/db/src/migrate.ts",
+    "db:seed": "tsx packages/db/src/seed.ts",
+    "db:reset": "tsx packages/db/src/migrate.ts --reset && tsx packages/db/src/seed.ts",
+    "api": "tsx apps/api/src/index.ts",
+    "worker": "tsx apps/worker/src/index.ts",
+    "demo:replay": "tsx apps/worker/src/replay.ts"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.10.2",
+    "concurrently": "^9.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
